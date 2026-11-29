@@ -48,29 +48,89 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 }
 
+SmtpManager::resetDailyCountersIfNeeded();
 $servers = SmtpManager::getAll();
+$smtpStats = SmtpManager::getStatsSummary();
+
+$totalServers = (int)$smtpStats['total_servers'];
+$activeServers = (int)$smtpStats['active_servers'];
+$totalDailyLimit = (int)$smtpStats['total_daily_limit'];
+$totalSentToday = (int)$smtpStats['total_sent_today'];
+$totalErrors = 0;
+foreach ($servers as $s) {
+    $totalErrors += (int)$s['fail_count'];
+}
 ?>
 
-<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+<div class="page-header-bar">
   <div>
-    <h5 class="fw-bold mb-1" style="color: var(--text-heading);">Server SMTP Multi-Akun</h5>
-    <p class="small mb-0" style="color: var(--text-muted);">Kelola dan rotasikan server SMTP dengan proteksi auto-failover.</p>
+    <h5 class="page-title-heading">Klaster Server SMTP Multi-Akun</h5>
+    <p class="small mb-0" style="color: var(--text-muted);">Kelola kumpulan node SMTP dengan pembagian beban round-robin dan auto-failover.</p>
   </div>
   <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#smtpModal" onclick="resetSmtpForm()">
     <i class="bi bi-plus-lg me-1"></i> Tambah Server
   </button>
 </div>
 
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="card card-pro stat-card accent-blue h-100 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <span class="stat-label d-block mb-1">Node Aktif / Total</span>
+          <div class="stat-value-sm"><?= $activeServers ?> <span class="fs-6 fw-normal" style="color: var(--text-muted);">/ <?= $totalServers ?></span></div>
+        </div>
+        <div class="stat-icon stat-icon-blue"><i class="bi bi-hdd-network-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-pro stat-card accent-emerald h-100 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <span class="stat-label d-block mb-1">Kapasitas Harian</span>
+          <div class="stat-value-sm text-success"><?= number_format($totalDailyLimit) ?></div>
+        </div>
+        <div class="stat-icon stat-icon-emerald"><i class="bi bi-lightning-charge-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-pro stat-card accent-sky h-100 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <span class="stat-label d-block mb-1">Terpakai Hari Ini</span>
+          <div class="stat-value-sm text-info"><?= number_format($totalSentToday) ?></div>
+        </div>
+        <div class="stat-icon stat-icon-sky"><i class="bi bi-send-check-fill"></i></div>
+      </div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="card card-pro stat-card <?= $totalErrors > 0 ? 'accent-rose' : 'accent-emerald' ?> h-100 py-3">
+      <div class="d-flex justify-content-between align-items-center">
+        <div>
+          <span class="stat-label d-block mb-1">Akumulasi Error</span>
+          <div class="stat-value-sm <?= $totalErrors > 0 ? 'text-danger' : 'text-success' ?>"><?= number_format($totalErrors) ?></div>
+        </div>
+        <div class="stat-icon <?= $totalErrors > 0 ? 'stat-icon-rose' : 'stat-icon-emerald' ?>">
+          <i class="bi <?= $totalErrors > 0 ? 'bi-exclamation-triangle-fill' : 'bi-shield-check' ?>"></i>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 <?php if (!empty($message)): ?>
   <div class="alert alert-success alert-dismissible fade show" role="alert">
-    <?= htmlspecialchars($message) ?>
+    <i class="bi bi-check-circle-fill me-2"></i><?= htmlspecialchars($message) ?>
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
 <?php endif; ?>
 
 <?php if (!empty($error)): ?>
   <div class="alert alert-danger alert-dismissible fade show" role="alert">
-    <?= htmlspecialchars($error) ?>
+    <i class="bi bi-exclamation-octagon-fill me-2"></i><?= htmlspecialchars($error) ?>
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   </div>
 <?php endif; ?>
@@ -80,20 +140,21 @@ $servers = SmtpManager::getAll();
     <table class="table table-hover align-middle mb-0">
       <thead>
         <tr>
-          <th>Nama Server</th>
-          <th>Host & Port</th>
+          <th>Label Server &amp; Akun</th>
+          <th>Endpoint Host &amp; Port</th>
           <th>Identitas Pengirim</th>
-          <th>Penggunaan Hari Ini</th>
-          <th>Status</th>
-          <th class="text-end">Aksi</th>
+          <th>Utilisasi Kuota Hari Ini</th>
+          <th>Status &amp; Kesehatan</th>
+          <th class="text-end">Tindakan</th>
         </tr>
       </thead>
       <tbody>
         <?php if (empty($servers)): ?>
           <tr>
             <td colspan="6" class="text-center py-5" style="color: var(--text-muted);">
-              <i class="bi bi-server fs-1 d-block mb-2"></i>
-              Belum ada konfigurasi SMTP.
+              <i class="bi bi-hdd-network fs-1 d-block mb-2"></i>
+              <div class="fw-bold mb-1" style="color: var(--text-heading);">Belum Ada Konfigurasi Server SMTP</div>
+              <p class="small mb-3">Tambahkan akun SMTP (cPanel, Amazon SES, Mailgun, Gmail, dll.) untuk mulai mengirim kampanye.</p>
             </td>
           </tr>
         <?php else: ?>
@@ -103,47 +164,51 @@ $servers = SmtpManager::getAll();
             <tr>
               <td>
                 <div class="fw-bold" style="color: var(--text-heading);"><?= htmlspecialchars($srv['title']) ?></div>
-                <small class="font-monospace" style="color: var(--text-muted);"><i class="bi bi-person me-1"></i><?= htmlspecialchars($srv['username']) ?></small>
+                <small class="font-monospace" style="color: var(--text-muted); font-size: 0.72rem;">
+                  <i class="bi bi-key me-1"></i><?= htmlspecialchars($srv['username']) ?>
+                </small>
               </td>
               <td>
                 <div class="fw-semibold"><code><?= htmlspecialchars($srv['host']) ?>:<?= $srv['port'] ?></code></div>
-                <span class="badge bg-secondary bg-opacity-25 font-monospace mt-1" style="color: var(--text-secondary);"><?= strtoupper($srv['encryption']) ?></span>
+                <span class="badge badge-primary-custom font-monospace mt-1" style="font-size: 0.62rem;">
+                  <i class="bi bi-lock-fill"></i><?= strtoupper(htmlspecialchars($srv['encryption'])) ?>
+                </span>
               </td>
               <td>
                 <div class="fw-semibold" style="color: var(--text-heading);"><?= htmlspecialchars($srv['from_name']) ?></div>
-                <small style="color: var(--text-muted);"><?= htmlspecialchars($srv['from_email']) ?></small>
+                <small class="font-monospace" style="color: var(--text-muted); font-size: 0.72rem;"><?= htmlspecialchars($srv['from_email']) ?></small>
               </td>
-              <td style="min-width: 140px;">
-                <div class="d-flex justify-content-between small fw-semibold mb-1">
-                  <span><?= $srv['sent_today'] ?> / <?= $srv['daily_limit'] ?></span>
+              <td style="min-width: 160px;">
+                <div class="d-flex justify-content-between small font-monospace fw-semibold mb-1" style="font-size: 0.73rem;">
+                  <span><?= number_format((int)$srv['sent_today']) ?> / <?= number_format((int)$srv['daily_limit']) ?></span>
                   <span><?= $usagePercent ?>%</span>
                 </div>
-                <div class="progress" style="height: 5px;">
+                <div class="progress" style="height: 6px;">
                   <div class="progress-bar <?= $usagePercent >= 90 ? 'bg-danger' : ($usagePercent >= 75 ? 'bg-warning' : '') ?>"
                        style="width: <?= $usagePercent ?>%; <?= $usagePercent < 75 ? 'background-color: var(--primary);' : '' ?>"></div>
                 </div>
               </td>
               <td>
                 <?php if ($srv['is_active']): ?>
-                  <span class="badge badge-active"><i class="bi bi-check-circle-fill me-1"></i>Aktif</span>
+                  <span class="badge badge-active">Aktif</span>
                 <?php else: ?>
                   <span class="badge bg-secondary">Nonaktif</span>
                 <?php endif; ?>
                 <?php if ($srv['fail_count'] > 0): ?>
-                  <div class="small text-danger fw-semibold mt-1" title="<?= htmlspecialchars($srv['last_error_message'] ?? '') ?>">
+                  <div class="small text-danger fw-semibold font-monospace mt-1" style="font-size: 0.7rem;" title="<?= htmlspecialchars($srv['last_error_message'] ?? '') ?>">
                     <i class="bi bi-exclamation-triangle-fill me-1"></i><?= $srv['fail_count'] ?> error
                   </div>
                 <?php endif; ?>
               </td>
               <td class="text-end">
                 <div class="btn-group btn-group-sm">
-                  <button type="button" class="btn btn-outline-info btn-test-smtp" data-id="<?= $srv['id'] ?>" title="Test Koneksi">
-                    <i class="bi bi-plug"></i> Test
+                  <button type="button" class="btn btn-outline-info btn-test-smtp" data-id="<?= $srv['id'] ?>" title="Uji Koneksi SMTP">
+                    <i class="bi bi-plug-fill"></i> Test
                   </button>
-                  <button type="button" class="btn btn-outline-secondary" onclick='editSmtp(<?= json_encode($srv) ?>)' title="Edit">
+                  <button type="button" class="btn btn-outline-secondary" onclick='editSmtp(<?= json_encode($srv, JSON_HEX_TAG | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_HEX_AMP) ?>)' title="Edit Konfigurasi">
                     <i class="bi bi-pencil"></i>
                   </button>
-                  <a href="smtp.php?action=delete&id=<?= $srv['id'] ?>" class="btn btn-outline-danger btn-confirm-delete" data-item="Server SMTP ini" title="Hapus">
+                  <a href="smtp.php?action=delete&id=<?= $srv['id'] ?>" class="btn btn-outline-danger btn-confirm-delete" data-item="Server SMTP <?= htmlspecialchars($srv['title']) ?>" title="Hapus Server">
                     <i class="bi bi-trash"></i>
                   </a>
                 </div>
@@ -157,30 +222,33 @@ $servers = SmtpManager::getAll();
 </div>
 
 <div class="modal fade" id="smtpModal" tabindex="-1">
-  <div class="modal-dialog modal-lg">
+  <div class="modal-dialog modal-lg modal-dialog-centered">
     <div class="modal-content">
       <form method="POST" action="smtp.php">
         <input type="hidden" name="id" id="smtp_id" value="">
         <div class="modal-header">
-          <h5 class="modal-title fw-bold" id="modalTitle">Tambah Server SMTP</h5>
+          <div>
+            <h5 class="modal-title fw-bold mb-0" id="modalTitle">Tambah Server SMTP</h5>
+            <small style="color: var(--text-muted);">Konfigurasi kredensial relay dan batas kuota pengiriman harian.</small>
+          </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
         </div>
         <div class="modal-body row g-3 p-4">
-          <div class="col-md-6">
-            <label class="form-label small fw-semibold">Label Pengenal <span class="text-danger">*</span></label>
-            <input type="text" name="title" id="smtp_title" class="form-control" placeholder="Contoh: Amazon SES Utama" required>
+          <div class="col-md-7">
+            <label class="form-label small fw-semibold">Label Pengenal Server <span class="text-danger">*</span></label>
+            <input type="text" name="title" id="smtp_title" class="form-control" placeholder="Contoh: Amazon SES Primary Node" required>
           </div>
-          <div class="col-md-6">
-            <label class="form-label small fw-semibold">Batas Kuota Harian <span class="text-danger">*</span></label>
-            <input type="number" name="daily_limit" id="smtp_daily_limit" class="form-control" value="500" required>
+          <div class="col-md-5">
+            <label class="form-label small fw-semibold">Batas Kuota Harian (Email/Hari) <span class="text-danger">*</span></label>
+            <input type="number" name="daily_limit" id="smtp_daily_limit" class="form-control font-monospace" value="500" required>
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">SMTP Host <span class="text-danger">*</span></label>
-            <input type="text" name="host" id="smtp_host" class="form-control" placeholder="smtp.mailprovider.com" required>
+            <input type="text" name="host" id="smtp_host" class="form-control font-monospace" placeholder="smtp.mailprovider.com" required>
           </div>
           <div class="col-md-3">
             <label class="form-label small fw-semibold">Port <span class="text-danger">*</span></label>
-            <input type="number" name="port" id="smtp_port" class="form-control" value="587" required>
+            <input type="number" name="port" id="smtp_port" class="form-control font-monospace" value="587" required>
           </div>
           <div class="col-md-3">
             <label class="form-label small fw-semibold">Enkripsi <span class="text-danger">*</span></label>
@@ -192,35 +260,40 @@ $servers = SmtpManager::getAll();
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Username SMTP <span class="text-danger">*</span></label>
-            <input type="text" name="username" id="smtp_username" class="form-control" required>
+            <input type="text" name="username" id="smtp_username" class="form-control font-monospace" required>
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Password SMTP <span id="pwdReqStar" class="text-danger">*</span></label>
-            <input type="password" name="password" id="smtp_password" class="form-control" placeholder="••••••••">
-            <small id="pwdHint" style="display: none; color: var(--text-muted);">Kosongkan bila tidak ingin mengganti password.</small>
+            <div class="input-group">
+              <input type="password" name="password" id="smtp_password" class="form-control" placeholder="••••••••">
+              <button class="btn btn-outline-secondary" type="button" data-toggle-password="smtp_password" tabindex="-1">
+                <i class="bi bi-eye"></i>
+              </button>
+            </div>
+            <small id="pwdHint" style="display: none; color: var(--text-muted); font-size: 0.72rem;">Kosongkan bila tidak ingin mengubah password tersimpan.</small>
           </div>
           <div class="col-md-6">
-            <label class="form-label small fw-semibold">From Name <span class="text-danger">*</span></label>
-            <input type="text" name="from_name" id="smtp_from_name" class="form-control" placeholder="Contoh: Diskon Hotel" required>
+            <label class="form-label small fw-semibold">Nama Pengirim (From Name) <span class="text-danger">*</span></label>
+            <input type="text" name="from_name" id="smtp_from_name" class="form-control" placeholder="Contoh: Tim Official Brand" required>
           </div>
           <div class="col-md-6">
-            <label class="form-label small fw-semibold">From Email <span class="text-danger">*</span></label>
-            <input type="email" name="from_email" id="smtp_from_email" class="form-control" placeholder="noreply@domain.com" required>
+            <label class="form-label small fw-semibold">Email Pengirim (From Email) <span class="text-danger">*</span></label>
+            <input type="email" name="from_email" id="smtp_from_email" class="form-control font-monospace" placeholder="noreply@domain.com" required>
           </div>
           <div class="col-md-6">
             <label class="form-label small fw-semibold">Reply-To Email</label>
-            <input type="email" name="reply_to" id="smtp_reply_to" class="form-control" placeholder="support@domain.com">
+            <input type="email" name="reply_to" id="smtp_reply_to" class="form-control font-monospace" placeholder="support@domain.com">
           </div>
           <div class="col-md-6 d-flex align-items-center pt-3">
             <div class="form-check form-switch">
               <input class="form-check-input" type="checkbox" name="is_active" id="smtp_is_active" value="1" checked>
-              <label class="form-check-label fw-bold" for="smtp_is_active">Aktifkan untuk Rotasi</label>
+              <label class="form-check-label fw-bold" for="smtp_is_active">Sertakan dalam Rotasi Aktif</label>
             </div>
           </div>
         </div>
         <div class="modal-footer p-3">
           <button type="button" class="btn btn-light" data-bs-dismiss="modal">Batal</button>
-          <button type="submit" class="btn btn-primary px-4">Simpan Konfigurasi</button>
+          <button type="submit" class="btn btn-primary px-4"><i class="bi bi-check2-circle me-1"></i>Simpan Konfigurasi</button>
         </div>
       </form>
     </div>
@@ -273,12 +346,12 @@ document.querySelectorAll('.btn-test-smtp').forEach(btn => {
   btn.addEventListener('click', function() {
     var id = this.dataset.id;
     var originalText = this.innerHTML;
-    this.innerHTML = '<span class="spinner-border spinner-border-sm"></span> ...';
+    this.innerHTML = '<span class="spinner-border spinner-border-sm"></span> Menguji...';
     this.disabled = true;
     var self = this;
     var swalOpts = {
-      background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim(),
-      color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim()
+      background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#0b1120',
+      color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'
     };
 
     fetch('ajax/test_smtp.php', {
@@ -291,7 +364,7 @@ document.querySelectorAll('.btn-test-smtp').forEach(btn => {
       self.innerHTML = originalText;
       self.disabled = false;
       if (res.success) {
-        Swal.fire(Object.assign({ icon: 'success', title: 'Koneksi Berhasil!', text: res.message, confirmButtonColor: '#10b981' }, swalOpts));
+        Swal.fire(Object.assign({ icon: 'success', title: 'Koneksi Berhasil!', text: res.message, confirmButtonColor: '#3b82f6' }, swalOpts));
       } else {
         Swal.fire(Object.assign({ icon: 'error', title: 'Koneksi Gagal', text: res.message, confirmButtonColor: '#ef4444' }, swalOpts));
       }

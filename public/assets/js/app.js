@@ -1,6 +1,8 @@
 document.addEventListener('DOMContentLoaded', function () {
   var toggleBtn = document.getElementById('sidebarToggle');
   var closeBtn = document.getElementById('sidebarCloseBtn');
+  var pinToggleBtn = document.getElementById('sidebarPinToggle');
+  var pinIcon = document.getElementById('sidebarPinIcon');
   var sidebar = document.getElementById('appSidebar');
   var backdrop = document.getElementById('sidebarBackdrop');
 
@@ -28,6 +30,30 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // Desktop Sidebar Collapse / Pin
+  function applySidebarState(collapsed) {
+    if (collapsed) {
+      document.documentElement.setAttribute('data-sidebar', 'collapsed');
+      if (pinIcon) pinIcon.className = 'bi bi-layout-sidebar';
+    } else {
+      document.documentElement.removeAttribute('data-sidebar');
+      if (pinIcon) pinIcon.className = 'bi bi-layout-sidebar-inset';
+    }
+  }
+
+  var isCollapsed = localStorage.getItem('sidebar_collapsed') === '1';
+  applySidebarState(isCollapsed);
+
+  if (pinToggleBtn) {
+    pinToggleBtn.addEventListener('click', function () {
+      var current = localStorage.getItem('sidebar_collapsed') === '1';
+      var next = !current;
+      localStorage.setItem('sidebar_collapsed', next ? '1' : '0');
+      applySidebarState(next);
+    });
+  }
+
+  // Theme Toggle (Dark / Light)
   var themeBtn = document.getElementById('themeToggle');
   var themeIcon = document.getElementById('themeIcon');
 
@@ -53,6 +79,24 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
+  // Password Toggle Buttons
+  document.querySelectorAll('[data-toggle-password]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var targetId = this.getAttribute('data-toggle-password');
+      var input = document.getElementById(targetId);
+      if (!input) return;
+      var icon = this.querySelector('i');
+      if (input.type === 'password') {
+        input.type = 'text';
+        if (icon) icon.className = 'bi bi-eye-slash';
+      } else {
+        input.type = 'password';
+        if (icon) icon.className = 'bi bi-eye';
+      }
+    });
+  });
+
+  // Delete Confirmation Modal
   document.querySelectorAll('.btn-confirm-delete').forEach(function (btn) {
     btn.addEventListener('click', function (e) {
       e.preventDefault();
@@ -69,8 +113,8 @@ document.addEventListener('DOMContentLoaded', function () {
         confirmButtonText: 'Ya, Hapus',
         cancelButtonText: 'Batal',
         reverseButtons: true,
-        background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#16213e',
-        color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#e2e8f0'
+        background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#0b1120',
+        color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'
       }).then(function (result) {
         if (result.isConfirmed) {
           window.location.href = href;

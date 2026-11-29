@@ -16,8 +16,8 @@ header('Pragma: no-cache');
 header('Expires: 0');
 
 $out = fopen('php://output', 'w');
-fputcsv($out, ['email', 'name'], ',', '"', '\\');
-fputcsv($out, ['john.doe@example.com', 'John Doe'], ',', '"', '\\');
-fputcsv($out, ['jane.smith@example.com', 'Jane Smith'], ',', '"', '\\');
+fputcsv($out, ['email', 'phone', 'name'], ',', '"', '\\');
+fputcsv($out, ['john.doe@example.com', '6281234567890', 'John Doe'], ',', '"', '\\');
+fputcsv($out, ['jane.smith@example.com', '081398765432', 'Jane Smith'], ',', '"', '\\');
 fclose($out);
 exit;

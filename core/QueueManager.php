@@ -54,7 +54,7 @@ final class QueueManager {
             $sql = "INSERT INTO email_queue (campaign_id, subscriber_id, status)
                     SELECT :cid, id, 'pending'
                     FROM subscribers
-                    WHERE status = 'active'";
+                    WHERE status = 'active' AND email IS NOT NULL AND email != ''";
             $insertStmt = $pdo->prepare($sql);
             $insertStmt->execute(['cid' => $campaignId]);
             $count = $insertStmt->rowCount();
@@ -109,7 +109,7 @@ final class QueueManager {
                 FROM email_queue q
                 JOIN subscribers s ON q.subscriber_id = s.id
                 JOIN campaigns c ON q.campaign_id = c.id
-                WHERE {$whereClause} AND s.status = 'active'
+                WHERE {$whereClause} AND s.status = 'active' AND s.email IS NOT NULL AND s.email != ''
                 ORDER BY q.id ASC
                 LIMIT {$limit}";
 

@@ -10,11 +10,12 @@ final class Database {
     public static function getConnection(): PDO {
         if (self::$instance === null) {
             $host = getenv('DB_HOST') ?: '127.0.0.1';
-            $dbname = getenv('DB_NAME') ?: 'db_blast';
-            $username = getenv('DB_USER') ?: 'user_blast';
-            $password = getenv('DB_PASS') ?: 'password_blast';
+            $port = (int)(getenv('DB_PORT') ?: 3306);
+            $dbname = getenv('DB_NAME') ?: 'mail-blast';
+            $username = getenv('DB_USER') ?: 'root';
+            $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
-            $dsn = "mysql:host={$host};dbname={$dbname};charset=utf8mb4";
+            $dsn = "mysql:host={$host};port={$port};dbname={$dbname};charset=utf8mb4";
             $options = [
                 PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                 PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

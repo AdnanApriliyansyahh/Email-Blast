@@ -1,4 +1,4 @@
-// AJAX live chunking blast runner with ETA, filtering & log management
+// AJAX live chunking blast runner with ETA, throughput telemetry, filtering & log management
 (function () {
   let isRunning = false;
   let isPaused = false;
@@ -18,6 +18,8 @@
   const progressBar = document.getElementById('blastProgressBar');
   const percentText = document.getElementById('blastPercentText');
   const etaText = document.getElementById('blastEtaText');
+  const rateText = document.getElementById('blastRateText');
+  const logCountBadge = document.getElementById('logCountBadge');
   const statusBadge = document.getElementById('blastStatusBadge');
   const logBox = document.getElementById('blastLogBox');
 
@@ -54,6 +56,12 @@
       .replace(/'/g, '&#039;');
   }
 
+  function updateLogCount() {
+    if (!logBox || !logCountBadge) return;
+    const count = logBox.querySelectorAll('.log-line').length;
+    logCountBadge.innerText = count + ' baris';
+  }
+
   function appendLog(type, text) {
     if (!logBox) return;
     const now = new Date();
@@ -85,6 +93,7 @@
 
     logBox.appendChild(div);
     logBox.scrollTop = logBox.scrollHeight;
+    updateLogCount();
   }
 
   function updateProgress() {
@@ -104,8 +113,12 @@
     if (isRunning && !countdownTimer && pendingCount > 0 && startTime) {
       const elapsedSeconds = (Date.now() - startTime) / 1000;
       const processedNow = (sentCount + failedCount) - (config.initialSent + config.initialFailed);
-      if (processedNow > 0) {
+      if (processedNow > 0 && elapsedSeconds > 0) {
         const ratePerSec = processedNow / elapsedSeconds;
+        const ratePerMin = Math.round(ratePerSec * 60);
+        const unitLabel = config.unitLabel || 'email';
+        if (rateText) rateText.innerText = ratePerMin + ' ' + unitLabel + '/mnt';
+
         const remainingSec = Math.round(pendingCount / ratePerSec);
         if (remainingSec < 60) {
           if (etaText) etaText.innerText = 'ETA: ~' + remainingSec + ' dtk';
@@ -215,7 +228,9 @@
           icon: 'success',
           title: 'Log disalin ke clipboard!',
           showConfirmButton: false,
-          timer: 2000
+          timer: 2000,
+          background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#0b1120',
+          color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'
         });
       });
     });
@@ -237,7 +252,9 @@
           icon: 'info',
           title: 'Antrean Kosong',
           text: 'Tidak ada email antrean yang menunggu untuk dikirim.',
-          confirmButtonColor: '#4f46e5'
+          confirmButtonColor: '#3b82f6',
+          background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#0b1120',
+          color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'
         });
         return;
       }
@@ -252,8 +269,8 @@
       startTime = Date.now();
 
       btnStart.style.display = 'none';
-      btnPause.style.display = 'inline-block';
-      btnStop.style.display = 'inline-block';
+      btnPause.style.display = 'inline-flex';
+      btnStop.style.display = 'inline-flex';
 
       if (statusBadge) {
         statusBadge.className = 'badge bg-success';
@@ -303,7 +320,7 @@
         clearInterval(countdownTimer);
         countdownTimer = null;
       }
-      btnStart.style.display = 'inline-block';
+      btnStart.style.display = 'inline-flex';
       btnPause.style.display = 'none';
       btnStop.style.display = 'none';
       btnPause.innerHTML = '<i class="bi bi-pause-fill me-1"></i> Jeda';
@@ -324,7 +341,7 @@
     }
     payload.append('batch_size', config.batchSize);
 
-    fetch('ajax/send_batch.php', {
+    fetch(config.endpointUrl || 'ajax/send_batch.php', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: payload.toString()
@@ -349,7 +366,7 @@
 
         if (data.done || pendingCount <= 0) {
           isRunning = false;
-          btnStart.style.display = 'inline-block';
+          btnStart.style.display = 'inline-flex';
           btnPause.style.display = 'none';
           btnStop.style.display = 'none';
           if (statusBadge) {
@@ -361,12 +378,18 @@
             icon: 'success',
             title: 'Selesai!',
             text: 'Semua email telah berhasil dikirim.',
-            confirmButtonColor: '#10b981'
+            confirmButtonColor: '#3b82f6',
+            background: getComputedStyle(document.documentElement).getPropertyValue('--surface').trim() || '#0b1120',
+            color: getComputedStyle(document.documentElement).getPropertyValue('--text-primary').trim() || '#f1f5f9'
           });
           return;
         }
 
-        setTimeout(executeBatch, config.delayMs);
+        let nextDelay = config.delayMs;
+        if (config.minDelayMs && config.maxDelayMs && config.maxDelayMs >= config.minDelayMs) {
+          nextDelay = Math.floor(Math.random() * (config.maxDelayMs - config.minDelayMs + 1)) + config.minDelayMs;
+        }
+        setTimeout(executeBatch, nextDelay);
       })
       .catch(err => {
         appendLog('error', 'Gagal memproses batch: ' + err.message);

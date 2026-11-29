@@ -11,12 +11,12 @@ $message = '';
 if (!empty($token)) {
     if (SubscriberManager::unsubscribeByToken($token)) {
         $success = true;
-        $message = 'Anda telah berhasil berhenti berlangganan dari milis kami. Anda tidak akan menerima email promosi lagi.';
+        $message = 'Anda telah berhasil berhenti berlangganan dari daftar distribusi email kami. Anda tidak akan menerima pesan kampanye berikutnya.';
     } else {
-        $message = 'Tautan berhenti langganan tidak valid atau Anda telah berhenti berlangganan sebelumnya.';
+        $message = 'Tautan berhenti berlangganan tidak valid atau status email Anda sudah tidak berlangganan sebelumnya.';
     }
 } else {
-    $message = 'Token konfirmasi tidak ditemukan.';
+    $message = 'Token konfirmasi berhenti berlangganan tidak ditemukan.';
 }
 ?>
 <!DOCTYPE html>
@@ -37,20 +37,22 @@ if (!empty($token)) {
 <div class="standalone-card text-center">
   <div class="p-4 p-md-5">
     <?php if ($success): ?>
-      <div class="stat-icon stat-icon-emerald mx-auto mb-3" style="width: 56px; height: 56px;">
-        <i class="bi bi-check2-circle fs-3"></i>
+      <div class="stat-icon stat-icon-emerald mx-auto mb-3" style="width: 60px; height: 60px;">
+        <i class="bi bi-check2-circle fs-2"></i>
       </div>
+      <span class="badge badge-active mb-2">PREFERENSI DIPERBARUI</span>
       <h5 class="fw-bold mb-2" style="color: var(--text-heading);">Berhenti Berlangganan Berhasil</h5>
       <p style="color: var(--text-muted);" class="small mb-4"><?= htmlspecialchars($message) ?></p>
     <?php else: ?>
-      <div class="stat-icon stat-icon-amber mx-auto mb-3" style="width: 56px; height: 56px;">
-        <i class="bi bi-exclamation-triangle fs-3"></i>
+      <div class="stat-icon stat-icon-amber mx-auto mb-3" style="width: 60px; height: 60px;">
+        <i class="bi bi-exclamation-triangle fs-2"></i>
       </div>
+      <span class="badge badge-warning-custom mb-2">INFORMASI</span>
       <h5 class="fw-bold mb-2" style="color: var(--text-heading);">Permintaan Tidak Dapat Diproses</h5>
       <p style="color: var(--text-muted);" class="small mb-4"><?= htmlspecialchars($message) ?></p>
     <?php endif; ?>
-    <div class="small pt-3" style="border-top: 1px solid var(--border-color); color: var(--text-muted);">
-      <?= htmlspecialchars(getSetting('app_title', 'Multi-SMTP Email Blaster')) ?>
+    <div class="small pt-3 font-monospace" style="border-top: 1px solid var(--border-color); color: var(--text-muted); font-size: 0.72rem;">
+      <i class="bi bi-envelope-check me-1" style="color: var(--primary);"></i><?= htmlspecialchars(getSetting('app_title', 'Multi-SMTP Email Blaster')) ?>
     </div>
   </div>
 </div>
