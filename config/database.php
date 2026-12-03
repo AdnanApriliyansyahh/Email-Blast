@@ -11,7 +11,7 @@ final class Database {
         if (self::$instance === null) {
             $host = getenv('DB_HOST') ?: '127.0.0.1';
             $port = (int)(getenv('DB_PORT') ?: 3306);
-            $dbname = getenv('DB_NAME') ?: 'mail-blast';
+            $dbname = getenv('DB_NAME') ?: 'email-blast';
             $username = getenv('DB_USER') ?: 'root';
             $password = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
